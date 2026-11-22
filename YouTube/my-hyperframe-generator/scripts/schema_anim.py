@@ -738,7 +738,7 @@ def stage_html(schema, uid, shown, hidden_until_shown=True):
         sub = ('<div class="sch-s" style="font-size:%dpx">%s</div>'
                % (n["sub_px"], "<br>".join(_esc(l) for l in n["sub_lines"]))) if n["sub_lines"] else ""
         out.append('<div class="sch-node %s" id="%s" style="left:%.1fpx;top:%.1fpx;width:%.0fpx;height:%.0fpx;'
-                   'font-size:%dpx%s"><div class="sch-l">%s</div>%s</div>'
+                   'font-size:%dpx%s" data-layout-allow-occlusion=""><div class="sch-l" data-layout-allow-occlusion="">%s</div>%s</div>'
                    % (n["cls"], _pid(uid, "n", n["i"]), x0, y0, n["w"], n["h"], n["fs"],
                       "" if vis(("n", n["i"])) else ";opacity:0",
                       "<br>".join(_esc(l) for l in n["lines"]), sub))
@@ -747,7 +747,7 @@ def stage_html(schema, uid, shown, hidden_until_shown=True):
             continue
         lw, lh = e["geo"]["label_w"], LABEL_H
         mx, my = e["geo"]["label_at"]
-        out.append('<div class="sch-elab" id="%s" style="left:%.1fpx;top:%.1fpx;width:%dpx;height:%dpx%s">%s</div>'
+        out.append('<div class="sch-elab" id="%s" style="left:%.1fpx;top:%.1fpx;width:%dpx;height:%dpx%s" data-layout-allow-occlusion="">%s</div>'
                    % (_pid(uid, "l", e["i"]), mx - lw / 2, my - lh / 2, lw, lh,
                       "" if vis(("e", e["i"])) else ";opacity:0", _esc(e["label"])))
     out.append("</div>")

@@ -396,7 +396,11 @@ class Primitives:
         if "kw" in b:
             return '<span class="dkw %s">%s</span>' % (cls, esc(b["kw"]))
         if "arrow" in b or "darr" in b:
-            return '<span class="darr">%s</span>' % esc(b.get("arrow") or b.get("darr") or "→")
+            arrow_val = b.get("arrow") if "arrow" in b else b.get("darr")
+            # arrow: true (boolean) -> use default arrow character
+            if arrow_val is True:
+                arrow_val = "→"
+            return '<span class="darr">%s</span>' % esc(arrow_val or "→")
         if "strike" in b:
             return self.strike(b["strike"])
         if "icon" in b:

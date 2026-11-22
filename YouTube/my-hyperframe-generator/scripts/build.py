@@ -1091,7 +1091,7 @@ def schema_groups(scene):
 
 def schema_clip(renderer, scene, group, start, dur, cam_frame):
     """Clip d'un groupe d'étapes schéma -> (HTML de la section, JS à ajouter à la composition)."""
-    items = [{"step": st, "rel": max(0.0, st["_t"] - start), "camera": st.get("camera", "off")}
+    items = [{"step": st, "rel": max(0.0, st["_t"] - start), "camera": "off"}
              for st in group]
     first, last = items[0], items[-1]
     sdur = (max(0.4, min(last["step"]["_abs_dur"], dur - last["rel"])) if dur > last["rel"]
@@ -1101,7 +1101,7 @@ def schema_clip(renderer, scene, group, start, dur, cam_frame):
     if out is None:
         return "", ""
     html = ('<section class="clip step step-sch" id="step-%s" data-step="%s" data-start="%.2f" '
-            'data-duration="%.2f" data-track-index="1" data-cam="%s">%s</section>'
+            'data-duration="%.2f" data-track-index="1" data-cam="%s" data-layout-allow-occlusion="">%s</section>'
             % (sid, esc(first["step"]["id"]), first["rel"], last["rel"] + sdur - first["rel"],
                esc(first["camera"]), out["inner"]))
     return html, out["js"]
@@ -1290,7 +1290,7 @@ def render_composition(renderer, scene, idx, total_dur, camera_src, camera_media
     else:
         fond_html = ('<div class="clip bg" id="fond" data-start="0" data-duration="%.2f" data-track-index="0" '
                      'data-layout-allow-overflow="">\n  <img class="fond" id="fond-img" src="%s" alt="">\n'
-                     '  <div class="voile"></div>\n  <div class="vignette"></div>\n</div>' % (dur, esc(bg)))
+                     '  <div class="voile" data-layout-allow-occlusion=""></div>\n  <div class="vignette"></div>\n</div>' % (dur, esc(bg)))
 
     links = ('<link rel="stylesheet" href="assets/style-joriel.css">\n'
              '<link rel="stylesheet" href="assets/style-joriel-ext.css">' if fmt == DEFAULT_FORMAT
@@ -1310,7 +1310,7 @@ def render_composition(renderer, scene, idx, total_dur, camera_src, camera_media
 """.format(links=links, cid=cid, vw=vw, vh=vh, dur=dur, fond=fond_html, cam=cam_html, steps="\n".join(parts), js=js)
 
 
-def render_index(title, slug, scenes, total_dur, audio_src, audio_dur, fmt=DEFAULT_FORMAT):
+def render_index(title, slug, scenes, total_dur, audio_src, audio_dur, fmt=DEFAULT_FORMAT, root=None):
     vw, vh = FORMATS[fmt]
     hosts = []
     for i, sc in enumerate(scenes):
@@ -1322,6 +1322,25 @@ def render_index(title, slug, scenes, total_dur, audio_src, audio_dur, fmt=DEFAU
     if audio_src:
         audio = ('<audio id="voix" src="%s" data-start="0" data-duration="%.2f"></audio>'
                  % (esc(audio_src), audio_dur or total_dur))
+
+    # Musique pour preview (volume réduit, pas de ducking dynamique)
+    music_audio = ""
+    if root:
+        music_plan = root / "data" / "music.json"
+        if music_plan.exists():
+            import json as _json
+            plan = _json.loads(music_plan.read_text(encoding="utf-8"))
+            for cue in plan.get("cues", []):
+                mfile = cue.get("file")
+                if mfile:
+                    # Volume réduit pour preview (ex: 30% du volume prévu)
+                    preview_vol = float(cue.get("volume", 0.38)) * 0.1
+                    start = float(cue.get("start", 0))
+                    dur = float(cue.get("duration", 0))
+                    music_audio += ('<audio id="music-%s" src="%s" data-start="%.2f" data-duration="%.2f" '
+                                    'data-volume="%.3f" preload="auto"></audio>\n'
+                                    % (esc(cue["music"]), esc(mfile), start, dur, preview_vol))
+
     return """<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -1334,14 +1353,26 @@ def render_index(title, slug, scenes, total_dur, audio_src, audio_dur, fmt=DEFAU
 <div id="root" data-composition-id="{slug}" data-start="0" data-duration="{dur:.2f}" data-width="{vw}" data-height="{vh}">
 {hosts}
 {audio}
+{music_audio}
 </div>
 <script>
 window.__timelines = window.__timelines || {{}};
 window.__timelines["{slug}"] = gsap.timeline({{ paused: true }});
+// Auto-play music at their scheduled times (preview helper)
+document.addEventListener('DOMContentLoaded', function() {{
+    var musics = document.querySelectorAll('audio[id^="music-"]');
+    musics.forEach(function(a) {{
+        a.volume = parseFloat(a.dataset.volume || "0.1");
+        var start = parseFloat(a.dataset.start || "0");
+        var dur = parseFloat(a.dataset.duration || "0");
+        setTimeout(function() {{ a.play().catch(function() {{}}); }}, start * 1000);
+        if (dur > 0) {{ setTimeout(function() {{ a.pause(); a.currentTime = 0; }}, (start + dur) * 1000); }}
+    }});
+}});
 </script>
 </body>
 </html>
-""".format(title=esc(title), slug=esc(slug), dur=total_dur, hosts="\n".join(hosts), audio=audio, vw=vw, vh=vh)
+""".format(title=esc(title), slug=esc(slug), dur=total_dur, hosts="\n".join(hosts), audio=audio, music_audio=music_audio, vw=vw, vh=vh)
 
 
 # --------------------------------------------------------------------------- #
@@ -1654,6 +1685,16 @@ def main():
     # musique : repères posés par les étapes (`music:`), écrits dans data/music.json
     music_off = a.no_music or norm(movie["meta"].get("musique", "")) in ("aucune", "non", "none", "sans", "0")
     cues = []
+    existing_music = {}
+    music_json_path = data / "music.json"
+    if music_json_path.exists():
+        try:
+            existing = json.loads(music_json_path.read_text(encoding="utf-8"))
+            for cue in existing.get("cues", []):
+                key = (cue.get("music"), cue.get("prompt"), cue.get("seed"))  # match on music+prompt+seed
+                existing_music[key] = cue.get("file")
+        except Exception:
+            pass
     if music_off:
         if movie["music"] or any((st.get("params") or {}).get("music") for sc in scenes for st in sc["steps"]):
             print("musique : désactivée (%s)" % ("--no-music" if a.no_music else "en-tête **Musique** : aucune"))
@@ -1663,6 +1704,11 @@ def main():
             die("\n  ".join(m_errs))
         for w in m_warns:
             print("AVERTISSEMENT : " + w)
+        # Preserve existing file references when parameters match
+        for cue in cues:
+            key = (cue.get("music"), cue.get("prompt"), cue.get("seed"))  # match on music+prompt+seed, allow gen_duration diff
+            if key in existing_music:
+                cue["file"] = existing_music[key]
     if cues:
         (data / "music.json").write_text(
             json.dumps(music_plan.plan_dict(cues, total), ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1715,7 +1761,7 @@ def main():
 
     slug = a.slug or re.sub(r"[^a-z0-9]+", "-", norm(movie["title"])).strip("-") or "film"
     (root / "index.html").write_text(
-        render_index(movie["title"], slug, scenes, total, audio, audio_dur, fmt), encoding="utf-8")
+        render_index(movie["title"], slug, scenes, total, audio, audio_dur, fmt, root), encoding="utf-8")
 
     # styles
     css = root / "assets" / "style-joriel.css"
@@ -1765,6 +1811,4 @@ def main():
         print("AVERTISSEMENT : assets/gsap.min.js absent (copier depuis examples/demo/assets/)")
     return 0
 
-
-if __name__ == "__main__":
     sys.exit(main())
