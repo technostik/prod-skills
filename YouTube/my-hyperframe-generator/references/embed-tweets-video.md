@@ -139,3 +139,84 @@ bordure `--bleu`, texte `--blanc`, surlignage `--or`), sans réseau :
   stylisée uniquement.
 - Le scénario doit indiquer pour chaque référence si elle est accessible
   (screenshot) ou paywallée/bloquée (card).
+
+### 8.4 PDF (page + surlignage + zoom dynamique) — acquis 2026-11-26
+
+Quand la source est un **PDF** (article, paper) et qu'on veut montrer une
+page précise avec un **surlignage** d'une phrase et un **zoom dynamique** qui
+se resserre dessus puis **tient** jusqu'à la fin du plan :
+
+**1. Rendre la page en image (local, rien au rendu réseau)**
+```bash
+curl -sL "<pdf-url>" -o /tmp/paper.pdf -H "User-Agent: Mozilla/5.0"
+pdftoppm -png -f <N> -l <N> -r 200 /tmp/paper.pdf /tmp/page   # page N -> /tmp/page-01.png
+```
+
+**2. Localiser la phrase (coordonnées PDF → pixels)**
+Pas besoin d'OCR : `pypdf` donne la position de chaque ligne. La page PDF a un
+repère (x depuis la gauche, y **depuis le bas**) ; l'image rendue a y depuis le
+haut. Conversion : `px = x * W_img/W_pdf`, `py = (H_pdf - y) * H_img/H_pdf`.
+```python
+from pypdf import PdfReader
+pg = PdfReader("paper.pdf").pages[N-1]
+W,H = float(pg.mediabox.width), float(pg.mediabox.height)
+def visitor(text, cm, tm, font, size):
+    if text.strip(): print(round(tm[5],1), round(tm[4],1), repr(text))  # y, x
+pg.extract_text(visitor_text=visitor)   # repérer la/les ligne(s) de la phrase
+```
+
+**3. Surligner (PNG édité, semi-transparent)**
+```python
+from PIL import Image, ImageDraw
+im = Image.open("page-01.png").convert("RGBA"); W,H = im.size
+sx, sy = W/612.0, H/792.0                  # 612x792 = page PDF US Letter
+L,R = int(x0*sx), int(x1*sx)
+T,B = int((H_pdf-ytop)*sy), int((H_pdf-ybot)*sy)
+ov = Image.new("RGBA", im.size, (0,0,0,0)); ImageDraw.Draw(ov).rectangle([L,T,R,B], fill=(255,235,0,90))
+Image.alpha_composite(im, ov).convert("RGB").save("assets/references/Rxx-page.png")
+```
+
+**4. Étape `ref-shot` + `motion: sobre` dans le storyboard**
+```markdown
+- `S08.1#1` · cue « étude récente » t=635.28 → **Titre**
+  - kind: ref-shot
+  - ref: Rxx
+  - motion: sobre      # NEUTRALISE le drift/zoom aléatoire de motion.js sur l'image
+  - camera: pip
+```
+`motion: sobre` est **obligatoire** : sinon le handler image de `motion.js`
+(`10-entree.js`, variantes `in/out/panL/panR`) anime l'image en parallèle et
+entre en conflit avec le zoom injecté.
+
+**5. Injecter le zoom dynamique (post-build, `scripts/inject-zoom.py`)**
+Le `ref-shot` n'a pas de zoom animé natif (juste 1→1.04). Pour un vrai zoom
+qui **tient** jusqu'à la fin, on appende un tween à `tl` **après** le build.
+Deux pièges **essentiels** :
+- **Ne pas** mettre le code dans une IIFE qui lit `window.__timelines[...]`
+  : à l'exécution le timeline n'existe pas encore → `TypeError: Cannot read
+  properties of undefined (reading 'fromTo')`, la composition **plante** (écran
+  noir). Appender directement à `tl`, déjà en portée à la fin du `<script>`.
+- **Retirer** la ligne de zoom générique du gabarit
+  (`if (_img && !_mv.img) tl.fromTo("#"+_img.id, {scale:1}...1.04...)`) :
+  sinon elle écrase le zoom et provoque un **retour brutal** au dézoomé.
+- `transformOrigin` en `%` **doit être échappé** (`%%`) dans un gabarit Python
+  qui utilise `%` de formatage.
+
+```python
+# extrait t0 (data-start relatif scène) depuis compositions/iNN.html, puis :
+zoom = """
+/* ZOOM-DYN */
+tl.fromTo('#img-<SLUG>', { scale: 1, transformOrigin: '41%% 72%%' },
+  { scale: 3.0, duration: 2.6, ease: 'power2.inOut' }, %.2f);   # t0 + 3.0
+/* FIN ZOOM-DYN */
+""" % (t0 + 3.0)
+html = html.replace('window.__timelines["iNN"] = tl;', zoom + '\nwindow.__timelines["iNN"] = tl;')
+```
+- `transformOrigin` = **centre de la phrase** en % du cadre 1920×1080 (ici
+  ~41 % / 72 %, bas-gauche). Recalculer selon la position réelle.
+- Le `fromTo` **ne revient pas** en arrière : le zoom tient jusqu'à la fin.
+- Délai de lecture avant zoom : **~3 s** (2 s insuffisant à l'usage).
+- Ordre post-build : `build.py` → `inject-sfx.py` → `inject-zoom.py`
+  (le build réécrit `compositions/`, donc réinjecter après chaque build).
+
+Un helper générique est fourni : `scripts/inject-zoom-ref.py` (voir son en-tête).

@@ -1811,4 +1811,6 @@ def main():
         print("AVERTISSEMENT : assets/gsap.min.js absent (copier depuis examples/demo/assets/)")
     return 0
 
+
+if __name__ == "__main__":
     sys.exit(main())
