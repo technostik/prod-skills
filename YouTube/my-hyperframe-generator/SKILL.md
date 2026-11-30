@@ -4,7 +4,7 @@ description: Build a Joriel-styled HyperFrames video in one of three modes — a
 argument-hint: "<script.md | video.mkv>"
 author: joriel
 category: Video Creation
-version: 1.19.0
+version: 1.19.1
 ---
 
 # Hyperframe-joriel
@@ -66,7 +66,7 @@ Variables d'environnement (valeurs par défaut entre parenthèses). Aucun chemin
 | Variable | Rôle | Défaut |
 |---|---|---|
 | `SKILL_DIR` | dossier de cette skill | `~/.agents/skills/my-hyperframe-generator` |
-| `HF_WORKDIR` | dossier des projets HyperFrames | `~/Code/hyperframes` |
+| `HF_WORKDIR` | dossier des projets HyperFrames | `~/Content/hyperframes` |
 | `FASTMARKET_DIR` | dépôt fast-market (CLI `image`, `video`) | `~/Code/fast-market` |
 | `HF_VIDEOS_DIR` | sortie des prises studio | `~/Vidéos` |
 | `HF_OVERLAYS_DIR` | overlays lus par le studio | `$HF_VIDEOS_DIR/OBS/assets` |

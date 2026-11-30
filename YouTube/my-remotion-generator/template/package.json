@@ -1,0 +1,22 @@
+{
+  "name": "remotion-__SLUG__",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "studio": "remotion studio src/index.ts",
+    "render": "mkdir -p out && remotion render src/index.ts __SLUG__ out/__SLUG__.mp4",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.547",
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.7",
+    "typescript": "5.9.2"
+  }
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.1
+
+- Défaut de `HF_WORKDIR` : `~/Content/hyperframes` (l'ancien `~/Code/hyperframes` n'existe plus). `HF_VIDEOS_DIR` reste `~/Vidéos`.
+
 ## 1.19.0
 
 - **Mouvement vivant des primitives (défaut), avec retour au sobre.** `build.py --motion vivant|calme|sobre` (ou `**Mouvement**` dans l'en-tête, `motion:` sur une étape). `vivant` : entrées depuis les bords, chute, rotation, zoom, flou ; tampons lancés de travers ; pastilles dispersées ; barres, flèches, compteurs, `versus`, `diverge`, `ref-card`, images et fonds en variantes. `calme` : mêmes variantes, plus discrètes. `sobre` : rendu historique **octet pour octet**.
