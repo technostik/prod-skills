@@ -5,8 +5,12 @@ import {Film} from "./Film";
 const fps = 30;
 
 const calculateMetadata: CalculateMetadataFunction<Record<string, unknown>> = async () => {
-  const fs = await import("node:fs");
-  const path = await import("node:path");
+  // Only run in Node.js (during render), not in browser (Studio preview)
+  if (typeof process === "undefined" || !process.versions?.node) {
+    return {durationInFrames: fps * 10};
+  }
+  const fs = await import("fs");
+  const path = await import("path");
   const file = path.resolve(process.cwd(), "transcript.json");
   if (!fs.existsSync(file)) {
     return {durationInFrames: fps * 10};

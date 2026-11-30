@@ -46,7 +46,9 @@ Fond noir, typo grande, peu d'éléments, mouvement simple (arrivée, translatio
 
 En webcam, le locuteur est **toujours** en coin (bas-droite par défaut). Pas d'état plein écran, pas de mi-écran, pas de disparition. En auto et en short, pas de webcam.
 
-Un visuel qui n'existe pas dans le kit s'ajoute au kit (le dossier `kit/` de cette skill), puis le film l'importe. Jamais de composant à usage unique dans `Film.tsx`.
+Un visuel **générique et réutilisable** qui n'existe pas dans le kit s'ajoute au kit partagé (le dossier `kit/` de cette skill), puis le film l'importe via le lien `shared/kit`.
+
+Un visuel **propre à une vidéo** (données métier, schémas spécifiques, diagrammes uniques) reste dans le dossier de la vidéo (ex: `src/components/` ou `src/kit/` local). Il n'entre pas dans le kit partagé. Jamais de composant à usage unique dans `Film.tsx`.
 
 ## Prérequis
 
